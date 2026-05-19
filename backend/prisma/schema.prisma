@@ -1,0 +1,152 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}
+
+model Herd {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  animals     Animal[]
+  geofences   Geofence[]
+  @@map("herds")
+}
+
+model Animal {
+  id              String    @id @default(cuid())
+  herdId          String    @map("herd_id")
+  tagId           String    @unique @map("tag_id")
+  rfidUid         String?   @unique @map("rfid_uid")
+  deviceId        String?   @unique @map("device_id")
+  species         String?   // Koyun, Keçi
+  breed           String?   // Akkaraman, Kıl Keçisi vb.
+  gender          String?   // Dişi, Erkek
+  birthDate       DateTime? @map("birth_date") @db.Date
+  weightKg        Float?    @map("weight_kg")
+  color           String?   // Kürk rengi
+  notes           String?   @db.Text
+  status          String    @default("active") // active, sold, deceased, lost
+  lastLat         Float?    @map("last_lat")
+  lastLng         Float?    @map("last_lng")
+  lastSeenAt      DateTime? @map("last_seen_at")
+  batteryLevel    Int       @default(100) @map("battery_level")
+  insideGeofence  Boolean   @default(true) @map("inside_geofence")
+  healthStatus    String    @default("healthy") @map("health_status") // healthy, suspicious, sick
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  herd            Herd      @relation(fields: [herdId], references: [id], onDelete: Cascade)
+  locationHistory LocationHistory[]
+  alerts          Alert[]
+  deviceLogs      DeviceLog[]
+  imuReadings     ImuReading[]
+  healthRecords   HealthRecord[]
+
+  @@map("animals")
+}
+
+model LocationHistory {
+  id           BigInt   @id @default(autoincrement())
+  animalId     String   @map("animal_id")
+  lat          Float
+  lng          Float
+  accuracyM    Float?   @map("accuracy_m")
+  batteryLevel Int?     @map("battery_level")
+  recordedAt   DateTime @default(now()) @map("recorded_at")
+  animal       Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([animalId, recordedAt(sort: Desc)])
+  @@map("location_history")
+}
+
+model Geofence {
+  id           String   @id @default(cuid())
+  herdId       String   @map("herd_id")
+  name         String
+  fenceType    String   @map("fence_type")     // 'polygon' | 'circle'
+  geometryJson String   @map("geometry_json") @db.Text
+  color        String   @default("#C8102E")
+  isActive     Boolean  @default(true) @map("is_active")
+  alertOnExit  Boolean  @default(true) @map("alert_on_exit")
+  alertOnEnter Boolean  @default(false) @map("alert_on_enter")
+  createdAt    DateTime @default(now()) @map("created_at")
+  herd         Herd     @relation(fields: [herdId], references: [id], onDelete: Cascade)
+  alerts       Alert[]
+  @@map("geofences")
+}
+
+model Alert {
+  id          Int       @id @default(autoincrement())
+  animalId    String?   @map("animal_id")
+  geofenceId  String?   @map("geofence_id")
+  alertType   String    @map("alert_type")  // geofence_exit, geofence_enter, low_battery, abnormal_motion, fall_detected, immobility
+  severity    String    @default("warning")  // info, warning, critical
+  message     String    @db.Text
+  lat         Float?
+  lng         Float?
+  isRead      Boolean   @default(false) @map("is_read")
+  isResolved  Boolean   @default(false) @map("is_resolved")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  animal      Animal?   @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  geofence    Geofence? @relation(fields: [geofenceId], references: [id], onDelete: SetNull)
+  @@index([isRead, createdAt(sort: Desc)])
+  @@map("alerts")
+}
+
+model DeviceLog {
+  id           BigInt   @id @default(autoincrement())
+  deviceId     String   @map("device_id")
+  animalId     String?  @map("animal_id")
+  batteryLevel Int?     @map("battery_level")
+  rssi         Int?
+  recordedAt   DateTime @default(now()) @map("recorded_at")
+  animal       Animal?  @relation(fields: [animalId], references: [id], onDelete: SetNull)
+  @@map("device_logs")
+}
+
+// 6 Eksen IMU Sensör Okumaları
+model ImuReading {
+  id          BigInt   @id @default(autoincrement())
+  animalId    String   @map("animal_id")
+  // İvmeölçer (m/s²)
+  accelX      Float    @map("accel_x")
+  accelY      Float    @map("accel_y")
+  accelZ      Float    @map("accel_z")
+  accelMag    Float    @map("accel_magnitude")     // sqrt(x²+y²+z²)
+  // Jiroskop (deg/s)
+  gyroX       Float    @map("gyro_x")
+  gyroY       Float    @map("gyro_y")
+  gyroZ       Float    @map("gyro_z")
+  gyroMag     Float    @map("gyro_magnitude")
+  // Sınıflandırma (anomaly detector çıktısı)
+  activity    String?  // resting, grazing, walking, running, abnormal, fall
+  isAnomaly   Boolean  @default(false) @map("is_anomaly")
+  recordedAt  DateTime @default(now()) @map("recorded_at")
+  animal      Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([animalId, recordedAt(sort: Desc)])
+  @@map("imu_readings")
+}
+
+// Sağlık Kayıtları (aşı, tedavi, doğum vs)
+model HealthRecord {
+  id            String   @id @default(cuid())
+  animalId      String   @map("animal_id")
+  recordType    String   @map("record_type")  // vaccination, treatment, birth, disease, checkup
+  title         String
+  description   String?  @db.Text
+  vetName       String?  @map("vet_name")
+  medication    String?
+  cost          Float?
+  nextDueDate   DateTime? @map("next_due_date") @db.Date
+  recordedAt    DateTime @default(now()) @map("recorded_at") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at")
+  animal        Animal   @relation(fields: [animalId], references: [id], onDelete: Cascade)
+  @@index([animalId, recordedAt(sort: Desc)])
+  @@map("health_records")
+}

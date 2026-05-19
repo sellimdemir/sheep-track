@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.local
+.env.production
+*.local
+.next/
+dist/
+build/
+.expo/
+.DS_Store
+*.log
+postgres_data/
+.idea/
+.vscode/
+ios/
+android/

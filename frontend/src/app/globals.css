@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-base: #f4f1ea;
+}
+
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg-base);
+  font-family: 'Manrope', system-ui, sans-serif;
+  font-size: 14px;
+  color: #1c1c1a;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  letter-spacing: -0.01em;
+}
+
+/* Animal marker on map */
+.animal-pin {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: 3px solid white;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  display: grid; place-items: center;
+  font-size: 14px;
+  background: #4a6b3a;
+  color: white;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+.animal-pin.outside {
+  background: #c8102e;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.animal-pin.low-battery { background: #c98a1f; }
+.animal-pin.sick { background: #7c2d12; }
+.animal-pin.suspicious { background: #c98a1f; }
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 2px 6px rgba(0,0,0,0.3), 0 0 0 0 rgba(200,16,46,0.7); }
+  50%      { box-shadow: 0 2px 6px rgba(0,0,0,0.3), 0 0 0 12px rgba(200,16,46,0); }
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #c8c5bd; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #8a8a82; }
+
+/* Toast animations */
+@keyframes slide-in {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0); opacity: 1; }
+}
+.toast-enter { animation: slide-in 0.3s ease; }
